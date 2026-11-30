@@ -1,13 +1,13 @@
 
   import { createRoot } from "react-dom/client";
-  import { Analytics } from "@vercel/analytics/react";
   import App from "./app/App.tsx";
+  import { ConsentAwareTracking, CookieConsentProvider } from "./app/CookieConsent";
   import "./styles/index.css";
 
   createRoot(document.getElementById("root")!).render(
-    <>
+    <CookieConsentProvider>
       <App />
-      <Analytics />
-    </>
+      <ConsentAwareTracking />
+    </CookieConsentProvider>
   );
   

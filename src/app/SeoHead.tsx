@@ -25,6 +25,72 @@ function absoluteUrl(value: string) {
   return new URL(value.startsWith("/") ? value : `/${value}`, SITE_URL).toString();
 }
 
+export interface GeneratedSeoData {
+  canonical: string;
+  openGraphUrl: string;
+  image: string;
+  schema: Record<string, unknown>;
+}
+
+export function buildSeoData(metadata: SeoMetadata): GeneratedSeoData {
+  const canonical = absoluteUrl(metadata.path);
+  const image = metadata.image ? absoluteUrl(metadata.image) : absoluteUrl(logoImg);
+  const articleData = metadata.type === "article" ? {
+    "@type": "NewsArticle",
+    "@id": `${canonical}#article`,
+    url: canonical,
+    mainEntityOfPage: canonical,
+    headline: metadata.title,
+    description: metadata.description,
+    ...(metadata.image ? { image: [absoluteUrl(metadata.image)] } : {}),
+    ...(metadata.publishedTime ? { datePublished: metadata.publishedTime } : {}),
+    ...(metadata.modifiedTime ? { dateModified: metadata.modifiedTime } : {}),
+    ...(metadata.author ? { author: { "@type": "Person", name: metadata.author } } : {}),
+    ...(metadata.section ? { articleSection: metadata.section } : {}),
+    publisher: { "@id": `${SITE_URL}/#organization` },
+  } : {
+    "@type": "WebPage",
+    "@id": `${canonical}#webpage`,
+    url: canonical,
+    name: metadata.title,
+    headline: metadata.title,
+    description: metadata.description,
+    image,
+    isPartOf: { "@id": `${SITE_URL}/#website` },
+  };
+  const schema: Record<string, unknown> = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": `${SITE_URL}/#organization`,
+        name: SITE_NAME,
+        url: SITE_URL,
+        logo: { "@type": "ImageObject", url: absoluteUrl(logoImg) },
+      },
+      articleData,
+      ...(metadata.path === "/" ? [{
+        "@type": "WebSite",
+        "@id": `${SITE_URL}/#website`,
+        url: SITE_URL,
+        name: SITE_NAME,
+        publisher: { "@id": `${SITE_URL}/#organization` },
+      }] : []),
+      ...(metadata.breadcrumbs ? [{
+        "@type": "BreadcrumbList",
+        itemListElement: metadata.breadcrumbs.map((item, index) => ({
+          "@type": "ListItem",
+          position: index + 1,
+          name: item.name,
+          item: absoluteUrl(item.path),
+        })),
+      }] : []),
+    ],
+  };
+
+  return { canonical, openGraphUrl: canonical, image, schema };
+}
+
 function setMeta(attribute: "name" | "property", key: string, content: string) {
   const elements = [...document.head.querySelectorAll<HTMLMetaElement>(`meta[${attribute}="${key}"]`)];
   elements.slice(1).forEach(item => item.remove());
@@ -54,61 +120,8 @@ function removeMeta(attribute: "name" | "property", key: string) {
 
 export function SeoHead(metadata: SeoMetadata) {
   useEffect(() => {
-    const canonical = absoluteUrl(metadata.path);
-    const image = metadata.image ? absoluteUrl(metadata.image) : absoluteUrl(logoImg);
+    const { canonical, openGraphUrl, image, schema } = buildSeoData(metadata);
     const robots = metadata.robots || "index, follow";
-    const articleData = metadata.type === "article" ? {
-      "@type": "NewsArticle",
-      "@id": `${canonical}#article`,
-      url: canonical,
-      mainEntityOfPage: canonical,
-      headline: metadata.title,
-      description: metadata.description,
-      ...(metadata.image ? { image: [absoluteUrl(metadata.image)] } : {}),
-      ...(metadata.publishedTime ? { datePublished: metadata.publishedTime } : {}),
-      ...(metadata.modifiedTime ? { dateModified: metadata.modifiedTime } : {}),
-      ...(metadata.author ? { author: { "@type": "Person", name: metadata.author } } : {}),
-      ...(metadata.section ? { articleSection: metadata.section } : {}),
-      publisher: { "@id": `${SITE_URL}/#organization` },
-    } : {
-      "@type": "WebPage",
-      "@id": `${canonical}#webpage`,
-      url: canonical,
-      name: metadata.title,
-      headline: metadata.title,
-      description: metadata.description,
-      image,
-      isPartOf: { "@id": `${SITE_URL}/#website` },
-    };
-    const schema: Record<string, unknown> = {
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "Organization",
-          "@id": `${SITE_URL}/#organization`,
-          name: SITE_NAME,
-          url: SITE_URL,
-          logo: { "@type": "ImageObject", url: absoluteUrl(logoImg) },
-        },
-        articleData,
-        ...(metadata.path === "/" ? [{
-          "@type": "WebSite",
-          "@id": `${SITE_URL}/#website`,
-          url: SITE_URL,
-          name: SITE_NAME,
-          publisher: { "@id": `${SITE_URL}/#organization` },
-        }] : []),
-        ...(metadata.breadcrumbs ? [{
-          "@type": "BreadcrumbList",
-          itemListElement: metadata.breadcrumbs.map((item, index) => ({
-            "@type": "ListItem",
-            position: index + 1,
-            name: item.name,
-            item: absoluteUrl(item.path),
-          })),
-        }] : []),
-      ],
-    };
 
     document.title = metadata.title;
     setMeta("name", "description", metadata.description);
@@ -116,7 +129,7 @@ export function SeoHead(metadata: SeoMetadata) {
     setMeta("property", "og:title", metadata.title);
     setMeta("property", "og:description", metadata.description);
     setMeta("property", "og:type", metadata.type || "website");
-    setMeta("property", "og:url", canonical);
+    setMeta("property", "og:url", openGraphUrl);
     setMeta("property", "og:image", image);
     setMeta("property", "og:site_name", SITE_NAME);
     setMeta("property", "og:locale", "en_ZA");

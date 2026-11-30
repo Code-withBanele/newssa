@@ -17,6 +17,7 @@ import { categorySlug } from "../utils/categorySlug";
 import { articlePath, ArticleRoute, isUsableArticleSlug, parseArticleRouteSegment } from "../utils/articleRouting";
 import type { WPCategory } from "../types/wordpress";
 import { SeoHead } from "./SeoHead";
+import { CookieConsent, useCookieConsent } from "./CookieConsent";
 import {
   AccountUser, getCurrentUser, getSavedArticles, login, logout, register,
   requestPasswordReset, resetPassword, resendVerification, saveArticle, unsaveArticle, verifyTwoFactor,
@@ -1001,31 +1002,6 @@ function Navbar({
     videoRef.current?.play().catch(() => {});
   }, []);
 
-  // Crossfade loop
-  useEffect(() => {
-    const vid = videoRef.current;
-    if (!vid) return;
-    let raf: number;
-    function tick() {
-      if (!Number.isFinite(vid.duration) || vid.duration <= 0) {
-        raf = requestAnimationFrame(tick);
-        return;
-      }
-      const loopEnd = Math.min(8, vid.duration);
-      if (vid.currentTime >= loopEnd) {
-        vid.currentTime = 0;
-        vid.style.opacity = "1";
-        vid.play().catch(() => {});
-      } else {
-        const remaining = loopEnd - vid.currentTime;
-        vid.style.opacity = remaining < 1 ? String(Math.max(0, remaining)) : "1";
-      }
-      raf = requestAnimationFrame(tick);
-    }
-    raf = requestAnimationFrame(tick);
-    return () => { cancelAnimationFrame(raf); };
-  }, []);
-
   return (
     <>
       {/* Search overlay — rendered at root level so it's above everything */}
@@ -1045,6 +1021,7 @@ function Navbar({
             ref={videoRef}
             src={navVideo}
             autoPlay
+            loop
             muted
             playsInline
             preload="auto"
@@ -1357,7 +1334,7 @@ function Navbar({
 }
 
 // --- Footer ---
-function Footer({ navigate }: { navigate: (p: Page) => void }) {
+function Footer({ navigate, onCookieSettings }: { navigate: (p: Page) => void; onCookieSettings: () => void }) {
   return (
     <footer className="bg-[#0f1f3d] text-white">
       {/* Links */}
@@ -1385,6 +1362,7 @@ function Footer({ navigate }: { navigate: (p: Page) => void }) {
           <button onClick={() => navigate({ type: "privacy" })} className="block font-['Inter',sans-serif] text-sm text-white/60 hover:text-white transition-colors mb-2">Privacy Policy</button>
           <button className="block font-['Inter',sans-serif] text-sm text-white/60 hover:text-white transition-colors mb-2">Terms of Service</button>
           <button onClick={() => navigate({ type: "cookies" })} className="block font-['Inter',sans-serif] text-sm text-white/60 hover:text-white transition-colors mb-2">Cookie Policy</button>
+          <button onClick={onCookieSettings} className="block font-['Inter',sans-serif] text-sm text-white/60 hover:text-white transition-colors mb-2">Cookie Settings</button>
           <button className="block font-['Inter',sans-serif] text-sm text-white/60 hover:text-white transition-colors mb-2">POPIA Compliance</button>
         </div>
         <div className="relative z-10">
@@ -2838,7 +2816,7 @@ function AdvertisePage() {
 <p> Reach engaged audiences across South Africa, Africa, and the global stories shaping our world. News South Africa offers brands meaningful opportunities to connect through trusted editorial content, category-specific coverage, and targeted campaigns.</p>
           </InfoSection>
           <InfoSection title="Contact the team">
-            <p>For advertising enquiries, email: <a href="mailto:management@newsa.co.za" className="text-accent underline underline-offset-2">management@newsa.co.za</a></p>
+            <p>For advertising enquiries, email: <a href="mailto:management@newssa.co.za" className="text-accent underline underline-offset-2">management@newssa.co.za</a></p>
           </InfoSection>
         </div>
       </main>
@@ -2857,7 +2835,7 @@ function PrivacyPolicyPage() {
       <div className="space-y-8">
         <InfoSection title="Information You Provide"><p>When you create an account, we receive your name, email address and authentication information needed to verify your account, protect it and manage your session. We do not store your plain-text password.</p></InfoSection>
         <InfoSection title="Saved Articles and Newsletter Subscriptions"><p>If you use these features, we store the articles you save and the email address used for a newsletter subscription. Account-related records may be associated with your user account.</p></InfoSection>
-        <InfoSection title="Website Usage and Cookies"><p>We receive technical information needed to operate the site, such as requests and browser interactions with its features. The site uses an essential session cookie for signed-in users and local storage for preferences and cookie-consent status. See the Cookie Policy for details.</p></InfoSection>
+        <InfoSection title="Website Usage and Cookies"><p>We receive technical information needed to operate the site, such as requests and browser interactions with its features. The site uses an essential session cookie for signed-in users, local storage for recent-article history, and a first-party cookie to record cookie-consent choices. Optional analytics and advertising integrations remain disabled unless enabled in Cookie Settings. See the Cookie Policy for details.</p></InfoSection>
         <InfoSection title="Services We Use"><p>Article content is provided through the WordPress REST API. Email delivery uses Resend when account verification, password reset or other account messages are sent. Account and saved-article data is stored in the configured PostgreSQL service. These services process information only as needed to provide their respective functions.</p></InfoSection>
         <InfoSection title="Security"><p>We use measures such as password hashing, protected sessions and encrypted authentication secrets. No internet service can guarantee absolute security, so please use a unique password and contact us if you believe your account has been compromised.</p></InfoSection>
         <InfoSection title="Your Rights"><p>Depending on applicable law, you may request access to, correction of or deletion of personal information, or object to or restrict certain processing. Contact us using the details below so we can review your request.</p></InfoSection>
@@ -2875,43 +2853,18 @@ function CookiePolicyPage() {
     <main className="max-w-4xl mx-auto px-4 lg:px-8 py-16">
       <span className="font-mono text-[9px] tracking-[0.2em] uppercase text-muted-foreground">Legal</span>
       <h1 className="font-['IBM_Plex_Serif',serif] font-black text-5xl text-foreground mt-2 mb-5">Cookie Policy</h1>
-      <p className="font-['Inter',sans-serif] text-muted-foreground text-sm leading-relaxed mb-10">This policy describes the cookies and browser storage currently used by NEWSSA. Last updated: September 2026.</p>
+      <p className="font-['Inter',sans-serif] text-muted-foreground text-sm leading-relaxed mb-10">This policy explains how NEWSSA uses cookies and browser storage, and how optional tracking is controlled. Last updated: November 2026.</p>
       <div className="space-y-8">
-        <InfoSection title="What Cookies Are"><p>Cookies are small values stored by a website in your browser. Similar browser storage, such as local storage, can remember a preference on the same device.</p></InfoSection>
-        <InfoSection title="Essential Authentication Cookie"><p>When you sign in, NEWSSA uses the <code className="font-mono text-xs">__Host-newssa_session</code> cookie to maintain your authenticated session. It is HTTP-only and uses secure transport in production. This cookie is required for account features such as saved articles.</p></InfoSection>
-        <InfoSection title="Preferences and Consent"><p>The existing interface may use local storage or cookies for preferences such as the sidebar state. NEWSSA also stores your cookie-consent choice locally under <code className="font-mono text-xs">newssa_cookie_consent</code> so the notice does not appear on every visit.</p></InfoSection>
-        <InfoSection title="Third-Party Cookies"><p>NEWSSA does not currently add advertising cookies, analytics cookies, tracking pixels or third-party cookies. WordPress provides article content and Resend delivers account email, but this site does not claim that those services place cookies in your browser through NEWSSA.</p></InfoSection>
-        <InfoSection title="Managing Cookies"><p>You can manage or delete browser cookies and local storage through your browser settings. Removing essential session storage may sign you out or affect preferences. To ask about cookie use, contact: [Add the appropriate privacy or support contact email address].</p></InfoSection>
+        <InfoSection title="What Cookies Are"><p>Cookies are small values stored in your browser by a website or a service it uses. Similar browser storage, such as local storage, can remember information on the same device. NEWSSA uses necessary cookies for core account and consent functions; optional analytics and advertising technologies are controlled by your choices.</p></InfoSection>
+        <InfoSection title="Necessary Cookies"><p>When you sign in, NEWSSA uses the <code className="font-mono text-xs">__Host-newssa_session</code> cookie to maintain your authenticated session. It is HTTP-only, uses SameSite=Lax and secure transport outside development, and is configured for up to 30 days. The first-party <code className="font-mono text-xs">newssa_consent</code> cookie stores your necessary, analytics and advertising choices with a policy version and update time. It is host-scoped, uses Path=/ and SameSite=Lax, is Secure over HTTPS, and expires after 180 days. Necessary functions remain active.</p></InfoSection>
+        <InfoSection title="Analytics"><p>NEWSSA integrates Vercel Web Analytics for website measurement. Its script is not loaded unless you enable Analytics in Cookie Settings. The application does not define specific analytics cookie names or retention periods; Vercel’s handling may change and should be checked against its current documentation and the browser’s storage. See the <a href="https://vercel.com/legal/privacy-policy" target="_blank" rel="noopener noreferrer" className="text-accent underline underline-offset-2">Vercel Privacy Policy</a>.</p></InfoSection>
+        <InfoSection title="Advertising"><p>NEWSSA includes the Google AdSense loader, which is not loaded unless you enable Advertising in Cookie Settings. The application currently contains no active AdSense ad placement; if Google’s script is enabled, Google may make advertising requests and use cookies or similar technologies according to its services and your settings. We cannot confirm exact Google cookie names or retention periods from this code, so these details should be verified against actual production behavior. See Google’s <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener noreferrer" className="text-accent underline underline-offset-2">advertising technologies information</a> and <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="text-accent underline underline-offset-2">Privacy Policy</a>.</p></InfoSection>
+        <InfoSection title="How Choices Work"><p>On a first visit, non-essential tracking is off. You may accept all optional categories, reject them, or choose Analytics and Advertising separately. Your choice is saved in the first-party consent cookie for 180 days. NEWSSA applies prior consent to optional analytics and advertising for all visitors rather than attempting to infer location. This is a conservative site setting, not a determination that the site meets every legal requirement in every jurisdiction.</p></InfoSection>
+        <InfoSection title="Changing or Withdrawing Consent"><p>Use Cookie Settings in the website footer to reopen your preferences at any time. Turning off a category saves the updated choice and reloads the page so its tracking integration will not be loaded again. Withdrawal does not automatically remove cookies or other storage already placed by third parties; you can remove those through your browser settings and, where applicable, the provider’s controls.</p></InfoSection>
+        <InfoSection title="Browser Controls and Further Information"><p>You can block or delete cookies and clear local storage through your browser settings. Blocking necessary cookies may prevent account sign-in or other core features from working. The site also uses local storage for recent-article history. For privacy information, see the <a href="/privacy-policy" className="text-accent underline underline-offset-2">Privacy Policy</a>. POPIA, GDPR and ePrivacy obligations depend on the circumstances; this notice and consent tool are not legal advice or a guarantee of compliance.</p></InfoSection>
       </div>
     </main>
     </>
-  );
-}
-
-function CookieConsent({ navigate }: { navigate: (p: Page) => void }) {
-  const [choice, setChoice] = useState<string | null>(null);
-
-  useEffect(() => {
-    setChoice(window.localStorage.getItem("newssa_cookie_consent"));
-  }, []);
-
-  function saveChoice(value: "accepted" | "dismissed") {
-    window.localStorage.setItem("newssa_cookie_consent", value);
-    setChoice(value);
-  }
-
-  if (choice) return null;
-
-  return (
-    <aside className="fixed bottom-4 left-4 right-4 z-[200] border border-border bg-background p-4 shadow-xl md:left-auto md:max-w-md" role="dialog" aria-label="Cookie consent">
-      <p className="font-['Inter',sans-serif] text-sm leading-relaxed text-foreground">
-        NEWSSA uses essential cookies and browser storage for sign-in, preferences and consent. Read our <button type="button" onClick={() => navigate({ type: "cookies" })} className="text-accent underline underline-offset-2">Cookie Policy</button>.
-      </p>
-      <div className="mt-3 flex items-center gap-3">
-        <button type="button" onClick={() => saveChoice("accepted")} className="bg-primary px-4 py-2 font-mono text-[9px] tracking-widest uppercase text-primary-foreground hover:bg-accent transition-colors">Accept</button>
-        <button type="button" onClick={() => saveChoice("dismissed")} className="border border-border px-4 py-2 font-mono text-[9px] tracking-widest uppercase text-muted-foreground hover:text-foreground transition-colors">Dismiss</button>
-      </div>
-    </aside>
   );
 }
 
@@ -2965,6 +2918,7 @@ export default function App() {
   const [loginOpen, setLoginOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [preloading, setPreloading] = useState(true);
+  const { openPreferences } = useCookieConsent();
 
   useEffect(() => {
     const tid = setTimeout(() => setPreloading(false), 1600);
@@ -3044,8 +2998,8 @@ export default function App() {
         onLogout={handleLogout}
       />
       <div className="w-full min-w-0 flex-1">{renderPage()}</div>
-      <Footer navigate={navigate} />
-      <CookieConsent navigate={navigate} />
+      <Footer navigate={navigate} onCookieSettings={openPreferences} />
+      <CookieConsent onViewPolicy={() => navigate({ type: "cookies" })} />
       <ScrollToTop />
     </div>
   );

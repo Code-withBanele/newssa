@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 const outputFiles = [
   ".tmp-article-transform.test.mjs",
   ".tmp-seo-routing.test.mjs",
+  ".tmp-consent.test.mjs",
 ];
 
 try {
@@ -29,6 +30,15 @@ try {
       define: {
         "import.meta.env.VITE_WORDPRESS_API": '"https://cms.example.test/wp-json/wp/v2"',
       },
+    }),
+    build({
+      entryPoints: ["tests/consent.test.ts"],
+      outfile: outputFiles[2],
+      bundle: true,
+      format: "esm",
+      platform: "node",
+      sourcemap: false,
+      packages: "external",
     }),
   ]);
 
